@@ -149,8 +149,9 @@ stock and customers.
 **Result.**
 
 <!-- generated:backtest -->
-Predicted 2.62 M PLN against 2.99 M PLN actual (87.7%; calibration from 2023: 1.02). On the truth: changing nothing
-5.33 M PLN, the shop's markdowns 5.20 M PLN (−2.3%), the model's decisions 5.33 M PLN (+0.06%).
+Predicted 2.62 M PLN against 2.99 M PLN actual (87.7%; calibration from 2023: 1.02): 89.8% for the markdowns of slow
+stock and 57.5% for the 81 clearances of products being withdrawn. On the truth: changing nothing 5.33 M PLN, the shop's
+markdowns 5.20 M PLN (−2.3%), the model's decisions 5.33 M PLN (+0.06%).
 
 ![The shop's markdowns by eye cost 2.3% of the cash; the model keeps it](docs/img/backtest.png)
 
@@ -210,8 +211,8 @@ fail, a pass carries weight.
 3. Learn the price response from the shop's own markdowns and keep the depths varied, so the next estimate is better.
 
 **Limitations.** The data are synthetic: in Data-Generator a markdown works the same way in every month and nothing
-else (advertising, competitors, a newer model) changes demand during it. The results come from one shop (seed 42)
-checked against a second one (seed 7). The 90-day horizon, the 10% bar and the holding cost are choices of the
+else (advertising, competitors, a newer model) changes demand during it. The method was tuned on one shop
+(seed 7) and checked once on another (seed 42). The 90-day horizon, the 10% bar and the holding cost are choices of the
 project. In a real shop there is no `true_uplift`: the check would be a planned test, with some slow products marked
 down at random depths and some left alone.
 

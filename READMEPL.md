@@ -6,20 +6,20 @@
 [![Release](https://img.shields.io/github/v/release/tlabedzki/Dead-Stock)](https://github.com/tlabedzki/Dead-Stock/releases)
 [![English](docs/img/flag-gb.svg "English")](README.md)
 
-Narzędzie, które dla każdego wolno schodzącego produktu fikcyjnego sklepu internetowego decyduje: przecenić,
-poczekać czy sprzedać do outletu.
+Narzędzie dla fikcyjnego sklepu internetowego: przy każdym wolno schodzącym produkcie decyduje, czy go przecenić,
+poczekać, czy sprzedać do outletu.
 
 **Problem.** Towar, który nie schodzi, zamraża gotówkę i miejsce w magazynie. Kierownik sklepu przecenia go „na oko”.
 Za mała przecena niczego nie rusza, za duża zjada marżę, a potem nikt nie sprawdza, czy się opłaciła.
 
-**Podejście.** Model uczy się z przecen samego sklepu, jak mocno każda kategoria reaguje na obniżkę ceny. Każdą
-możliwość dla każdego wolnego produktu przelicza na gotówkę, a miniony rok odtwarza i ocenia kluczem odpowiedzi,
+**Podejście.** Model uczy się z przecen samego sklepu, jak mocno każda kategoria reaguje na obniżkę ceny. Każdy
+wariant dla każdego wolnego produktu przelicza na gotówkę, a miniony rok odtwarza i ocenia kluczem odpowiedzi,
 którego w prawdziwym sklepie nikt nie ma.
 
 <!-- generated:result -->
-**Wynik.** Na koniec 2024 roku nie schodzą 484 produkty; leży w nich towar za 2,97 mln zł w cenie zakupu. W odtworzeniu
-przecen sklepu z 2024 roku (1 518) model przewidział 88% gotówki, którą przyniosły, a jego decyzje dają +0,06% wobec
-niezmieniania niczego. Przeceny sklepu „na oko” dały −2,3%.
+**Wynik.** Na koniec 2024 roku nie schodzą 484 produkty; leży w nich towar za 2,97 mln zł w cenie zakupu. Model
+odtworzył 1 518 przecen sklepu z 2024 roku i przewidział 88% gotówki, którą przyniosły. Jego decyzje dają +0,06% w
+porównaniu z brakiem zmian, a przeceny sklepu „na oko” −2,3%.
 <!-- /generated:result -->
 
 ![Lista decyzji w aplikacji: każdy wolny produkt z decyzją, gotówką w 90 dni i powodem w jednym zdaniu](docs/img/app-decisions.png)
@@ -27,7 +27,7 @@ niezmieniania niczego. Przeceny sklepu „na oko” dały −2,3%.
 **Stack:** Python · pandas · NumPy · SciPy · DuckDB · Plotly · Dash · pytest
 
 <!-- generated:summary -->
-- **Trafione:** elastyczność kategorii mieści się w 95% przedziale w 13 z 13 kategorii, a model nie powtarza strat
+- **Trafione:** prawdziwa elastyczność mieści się w przedziale 95% w 13 z 13 kategorii, a model nie powtarza strat
   sklepu z przecen „na oko”.
 - **Chybione:** prognoza gotówki z przecen sięgnęła 87,7% faktycznej (próg to 90%), a zysk z decyzji jest mały (+0,06%),
   bo wolny produkt sprzedaje kilka sztuk w roku.
@@ -44,7 +44,7 @@ a to, co zostanie, odkupuje outlet za 30% ceny zakupu. Pytania właściciela:
 |---|---|---|
 | Które produkty nie schodzą i ile gotówki w nich leży? | Dni zapasu i dni od ostatniej sprzedaży w `stock_movement_data` (rozdział 3) | – (definicje przyjęte w projekcie) |
 | O ile więcej sprzeda się produkt z rabatem 30%? | Elastyczność cenowa kategorii z własnych zmian cen i przecen sklepu (rozdział 4) | `true_elasticity` w `markdown_data` |
-| Przecenić, poczekać czy oddać do outletu? | Gotówka w 90 dni dla każdej możliwości (rozdział 5) | `true_uplift` i utracony popyt w `lost_demand_data` |
+| Przecenić, poczekać czy oddać do outletu? | Gotówka w 90 dni dla każdego wariantu (rozdział 5) | `true_uplift` i utracony popyt w `lost_demand_data` |
 | Czy przeceny sklepu się opłaciły i czy model zrobiłby to lepiej? | Test wsteczny na przecenach z 2024 roku (rozdział 6) | `true_uplift` |
 
 ## 2. Skąd wiadomo, co jest prawdą
@@ -86,17 +86,17 @@ listy.
 
 **Pytanie.** Jeśli produkt kosztuje o 30% mniej, o ile więcej sztuk się sprzeda?
 
-**Co robi analiza.** Regresja Poissona (model dla liczby sprzedanych sztuk) na dziennej sprzedaży każdego produktu,
-z osobnym poziomem dla każdego produktu oraz dla każdej kategorii w każdym miesiącu. Dzięki temu efekt ceny, czyli
-elastyczność, bierze się tylko ze zmian ceny danego produktu: jego przecen i zmian ceny regularnej. Dni zakończone
-pustą półką model traktuje jako ucięte: popyt był co najmniej taki, jak sprzedaż, a resztę uzupełnia dopasowanie
-(algorytm EM). Małe kategorie są przyciągane do średniej wszystkich kategorii tym mocniej, im większy jest ich szum
-(empirical Bayes). Bootstrap po produktach, czyli wielokrotne losowanie produktów ze zwracaniem, daje każdej ocenie
-przedział 95%.
+**Co robi analiza.** Model to regresja Poissona (model dla liczby sprzedanych sztuk) dopasowana do dziennej sprzedaży
+każdego produktu, z osobnym poziomem dla każdego produktu oraz dla każdej kategorii w każdym miesiącu. Dzięki temu efekt
+ceny, czyli elastyczność, bierze się tylko ze zmian ceny danego produktu: jego przecen i zmian ceny regularnej. Dni
+zakończone pustą półką model traktuje jako ucięte: popyt był co najmniej taki, jak sprzedaż, a resztę uzupełnia
+dopasowanie (algorytm EM). Małe kategorie są przyciągane do średniej wszystkich kategorii tym mocniej, im większy jest
+ich szum (empirical Bayes). Bootstrap po produktach, czyli wielokrotne losowanie produktów ze zwracaniem, daje każdej
+ocenie przedział 95%.
 
 **Jak to sprawdzamy.** Porównujemy z `true_elasticity` na dwa sposoby: czy przedział 95% każdej kategorii obejmuje
-prawdę oraz o ile średnio mylą się oceny. Błąd 0,2 to różnica między tym, czy rabat 30% sprzedaje 1,6 czy 1,7 raza
-więcej.
+prawdę oraz o ile średnio mylą się oceny. Błąd 0,2 to różnica między sprzedażą 1,6 a 1,7 raza większą przy rabacie
+30%.
 
 **Wynik.**
 
@@ -114,9 +114,9 @@ kategorii. Małe kategorie potrzebują dłuższej historii, zanim ich liczbie mo
 
 **Pytanie.** Co dziś zrobić z każdym wolnym produktem?
 
-**Co robi analiza.** Dla każdego produktu model wycenia 15 możliwości: od ceny regularnej do rabatu 70% co 5% oraz
-sprzedaż całego towaru do outletu od razu. Gotówka z danej możliwości w 90 dni to: sztuki, które towar może sprzedać
-w tej cenie (najwyżej tyle, ile jest w magazynie), razy cena bez VAT i to, co sklepowi zostaje po rabatach na
+**Co robi analiza.** Dla każdego produktu model wycenia 15 wariantów, od ceny regularnej do rabatu 70% co 5%, oraz
+sprzedaż całego towaru do outletu od razu. Gotówka z wariantu w 90 dni to sztuki, które towar może sprzedać w tej cenie
+(najwyżej tyle, ile jest w magazynie), pomnożone przez cenę bez VAT i przez część, która zostaje sklepowi po rabatach na
 liniach, anulowaniach i zwrotach. Do tego dochodzi kwota od outletu za sztuki, które zostaną na koniec, a odejmuje się
 koszt trzymania towaru (25% jego wartości rocznie, wskaźnik sklepu). Przecena albo outlet muszą dać co najmniej 10%
 więcej niż czekanie. Mniejszy zysk na produkcie, który sprzedaje kilka sztuk rocznie, to głównie szum.
@@ -138,22 +138,23 @@ przy których przecena albo outlet wyraźnie się opłaca. Przy każdym jedno zd
 
 **Pytanie.** Czy model trafnie przewiduje gotówkę z przeceny? Czy jego decyzje są lepsze od decyzji sklepu?
 
-**Co robi analiza.** Co miesiąc model dopasowywano wyłącznie na historii sprzed tego miesiąca. Dla każdej przeceny,
-którą sklep zaczął w 2024 roku, model przewidział, na podstawie danych z dnia poprzedniego, gotówkę przy głębokości
-wybranej przez sklep w tych samych dniach. Prognozy dla wolnych produktów koryguje stosunek gotówki faktycznej do
+**Co robi analiza.** Co miesiąc model dopasowywano wyłącznie do historii sprzed tego miesiąca. Dla każdej przeceny,
+którą sklep zaczął w 2024 roku, model na podstawie danych z dnia poprzedniego przewidział gotówkę z tych samych dni
+przy rabacie wybranym przez sklep. Prognozy dla wolnych produktów koryguje stosunek gotówki faktycznej do
 przewidzianej z przecen roku 2023 (kalibracja). Sklep przecenia produkt po słabym okresie, więc jego niedawna
 sprzedaż zaniża to, co sprzeda później.
 
-**Jak to sprawdzamy.** Gotówkę przewidzianą porównujemy z faktyczną (linie zamówień z tych dni). Decyzje wyceniamy na
-prawdzie. Popyt pokazany przez klientów, czyli sprzedane sztuki plus utracony popyt, podzielony przez `true_uplift`
-daje popyt w cenie regularnej. Dzięki temu każdą możliwość (wybór modelu, głębokość wybraną przez sklep „na oko”
-i niezmienianie niczego) wyceniamy na tych samych dniach, tym samym towarze i tych samych klientach.
+**Jak to sprawdzamy.** Gotówkę przewidzianą porównujemy z faktyczną (linie zamówień z tych dni). Decyzje wyceniamy
+według prawdy z danych. Popyt pokazany przez klientów, czyli sprzedane sztuki plus utracony popyt, podzielony przez
+`true_uplift` daje popyt w cenie regularnej. Dzięki temu każdy wariant (wybór modelu, rabat wybrany przez sklep „na oko”
+i brak zmian) wyceniamy na tych samych dniach, tym samym towarze i tych samych klientach.
 
 **Wynik.**
 
 <!-- generated:backtest -->
-Prognoza: 2,62 mln zł wobec faktycznych 2,99 mln zł (87,7%; kalibracja z 2023 roku 1,02). Na prawdzie: nic nie zmieniać
-5,33 mln zł, przeceny sklepu 5,20 mln zł (−2,3%), decyzje modelu 5,33 mln zł (+0,06%).
+Prognoza: 2,62 mln zł wobec faktycznych 2,99 mln zł (87,7%; kalibracja z 2023 roku 1,02): przy przecenach towaru, który
+nie schodzi, 89,8%, a przy wyprzedażach produktów wycofywanych (81) 57,5%. Według prawdy: bez zmian 5,33 mln zł,
+przeceny sklepu 5,20 mln zł (−2,3%), decyzje modelu 5,33 mln zł (+0,06%).
 
 ![Przeceny sklepu „na oko” kosztują 2,3% gotówki, a decyzje modelu ją zachowują](docs/img/backtest.png)
 
@@ -209,15 +210,15 @@ Klucz odpowiedzi ocenia każdą liczbę powyżej, także tam, gdzie metoda nie w
 
 **Rekomendacje.**
 
-1. Przeceniać tylko tam, gdzie gotówka z przeceny wyraźnie przewyższa czekanie. Dla większości wolnych produktów
+1. Przeceniać tylko tam, gdzie przecena daje wyraźnie więcej gotówki niż czekanie. Dla większości wolnych produktów
    lepiej poczekać.
 2. Wliczać outlet: dla produktu, którego nikt nie kupuje, outlet dziś jest lepszy niż outlet za trzy miesiące
    o koszt trzymania towaru.
 3. Uczyć się reakcji na cenę z własnych przecen i stosować różne głębokości, żeby kolejna ocena była lepsza.
 
 **Ograniczenia.** Dane są syntetyczne: w Data-Generatorze przecena działa tak samo w każdym miesiącu i w czasie jej
-trwania nic innego (reklama, konkurencja, nowszy model) nie zmienia popytu. Wyniki pochodzą z jednego sklepu
-(seed 42) sprawdzonego na drugim (seed 7). Horyzont 90 dni, próg 10% i koszt trzymania to wybory projektu.
+trwania nic innego (reklama, konkurencja, nowszy model) nie zmienia popytu. Metodę ustawiono na jednym sklepie
+(seed 7) i raz sprawdzono na drugim (seed 42). Horyzont 90 dni, próg 10% i koszt trzymania to wybory projektu.
 W prawdziwym sklepie nie ma `true_uplift`, więc sprawdzianem byłby zaplanowany test: część wolnych produktów
 przeceniona o losowe głębokości, a część zostawiona bez zmian.
 

@@ -103,13 +103,13 @@ def blocks(c: dict, lang: str) -> dict[str, str]:
     if pl:
         out["result"] = (
             f"**Wynik.** Na koniec 2024 roku {verb(k['slow_products'])} {products(k['slow_products'])}; leży w nich "
-            f"towar za {m(k['stock_value'])} zł w cenie zakupu. W odtworzeniu przecen sklepu z 2024 roku "
-            f"({x(k['backtest_markdowns'])}) model przewidział {p(k['prediction_ratio'], 0)} gotówki, którą "
-            "przyniosły, a jego decyzje dają "
-            f"{p(k['gain_vs_nothing'], 2, True)} wobec niezmieniania niczego. Przeceny sklepu „na oko” dały "
+            f"towar za {m(k['stock_value'])} zł w cenie zakupu. Model odtworzył "
+            f"{markdowns_pl(k['backtest_markdowns'])} sklepu z 2024 roku i przewidział {p(k['prediction_ratio'], 0)} "
+            "gotówki, którą przyniosły. Jego decyzje "
+            f"dają {p(k['gain_vs_nothing'], 2, True)} w porównaniu z brakiem zmian, a przeceny sklepu „na oko” "
             f"{p(k['shop_vs_nothing'], 1, True)}.")
         out["summary"] = (
-            f"- **Trafione:** elastyczność kategorii mieści się w 95% przedziale w {k['elasticity_in_interval']} "
+            f"- **Trafione:** prawdziwa elastyczność mieści się w przedziale 95% w {k['elasticity_in_interval']} "
             f"z {k['elasticity_categories']} kategorii, a model nie powtarza strat sklepu z przecen „na oko”.\n"
             f"- **Chybione:** prognoza gotówki z przecen sięgnęła {p(k['prediction_ratio'], 1)} faktycznej (próg to "
             f"90%), a zysk z decyzji jest mały ({p(k['gain_vs_nothing'], 2, True)}), bo wolny produkt sprzedaje kilka "
@@ -176,6 +176,11 @@ def blocks(c: dict, lang: str) -> dict[str, str]:
             f"wait. For example {name} ({x(ex['stock'])} units) brings {x(ex['cash'])} PLN at {p(ex['depth'], 0)} "
             f"off and {x(ex['cash_wait'])} PLN at the regular price.\n\n![{curve_alt}](docs/img/cash-curve.png)")
 
+    bt = c["main"].backtest
+    by_reason = bt.groupby("reason")[["predicted_sales", "actual_sales"]].sum()
+    slow_ratio = by_reason.loc["slow_stock", "predicted_sales"] / by_reason.loc["slow_stock", "actual_sales"]
+    clear_ratio = by_reason.loc["clearance", "predicted_sales"] / by_reason.loc["clearance", "actual_sales"]
+    clear_count = int((bt["reason"] == "clearance").sum())
     bars_alt, _ = report.backtest_title(k)
     pred_alt, _ = report.prediction_title(c["main"].backtest)
     if pl:
@@ -185,15 +190,19 @@ def blocks(c: dict, lang: str) -> dict[str, str]:
     if pl:
         out["backtest"] = (
             f"Prognoza: {m(k['predicted_sales'])} zł wobec faktycznych {m(k['actual_sales'])} zł "
-            f"({p(k['prediction_ratio'], 1)}; kalibracja z 2023 roku {x(k['calibration'], 2)}). Na prawdzie: nic nie "
-            f"zmieniać {m(k['cash_nothing'])} zł, przeceny sklepu {m(k['cash_shop'])} zł "
+            f"({p(k['prediction_ratio'], 1)}; kalibracja z 2023 roku {x(k['calibration'], 2)}): przy przecenach "
+            f"towaru, który nie schodzi, {p(slow_ratio, 1)}, a przy wyprzedażach produktów wycofywanych "
+            f"({x(clear_count)}) {p(clear_ratio, 1)}. Według prawdy: bez "
+            f"zmian {m(k['cash_nothing'])} zł, przeceny sklepu {m(k['cash_shop'])} zł "
             f"({p(k['shop_vs_nothing'], 1, True)}), decyzje modelu {m(k['cash_model'])} zł "
             f"({p(k['gain_vs_nothing'], 2, True)}).\n\n![{bars_alt}](docs/img/backtest.png)\n\n"
             f"![{pred_alt}](docs/img/prediction.png)")
     else:
         out["backtest"] = (
             f"Predicted {m(k['predicted_sales'])} PLN against {m(k['actual_sales'])} PLN actual "
-            f"({p(k['prediction_ratio'], 1)}; calibration from 2023: {x(k['calibration'], 2)}). On the truth: changing "
+            f"({p(k['prediction_ratio'], 1)}; calibration from 2023: {x(k['calibration'], 2)}): {p(slow_ratio, 1)} "
+            f"for the markdowns of slow stock and {p(clear_ratio, 1)} for the {x(clear_count)} clearances of products "
+            f"being withdrawn. On the truth: changing "
             f"nothing {m(k['cash_nothing'])} PLN, the shop's markdowns {m(k['cash_shop'])} PLN "
             f"({p(k['shop_vs_nothing'], 1, True)}), the model's decisions {m(k['cash_model'])} PLN "
             f"({p(k['gain_vs_nothing'], 2, True)}).\n\n![{bars_alt}](docs/img/backtest.png)\n\n"
