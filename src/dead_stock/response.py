@@ -83,7 +83,7 @@ def fit_cells(c: Cells, weights: np.ndarray | None = None, iterations: int = 300
     level = np.zeros(c.product.max() + 1)
     season = np.zeros(c.period.max() + 1)
     y = c.y.copy()
-    observed, s = c.y[c.censored], c.y[c.censored]
+    s = c.y[c.censored]  # units sold on the sold-out days: demand was at least this
     for _ in range(iterations):
         for _ in range(3):
             level = np.log(np.maximum(np.bincount(c.product, w * y, minlength=len(level)), 1e-12)
@@ -103,7 +103,6 @@ def fit_cells(c: Cells, weights: np.ndarray | None = None, iterations: int = 300
         e = e + step
         if np.abs(step).max() < 1e-6:
             break
-    del observed
     return e
 
 
