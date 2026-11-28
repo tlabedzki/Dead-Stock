@@ -90,7 +90,7 @@ body { color: var(--dg-ink); font-family: var(--dg-sans); -webkit-font-smoothing
 .ds-select { width: 460px; max-width: 100%; }
 .ds-table td.ds-num, .ds-table th.ds-num { text-align: right; }
 .ds-table td { vertical-align: top; }
-.ds-table td.ds-product { white-space: normal; min-width: 340px; max-width: 480px; padding-top: 10px;
+.ds-table td.ds-product { white-space: normal; min-width: 300px; max-width: 420px; padding-top: 10px;
   padding-bottom: 10px; }
 .ds-why { margin-top: 3px; color: var(--dg-text); font-size: 12.5px; line-height: 1.45; white-space: normal; }
 .ds-id { color: var(--dg-muted); font-family: var(--dg-num); font-feature-settings: var(--dg-num-features); }

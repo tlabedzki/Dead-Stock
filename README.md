@@ -18,6 +18,9 @@ every option for every slow product in cash, and replays the past year against a
 has.
 
 <!-- generated:result -->
+**Result.** At the end of 2024, 484 products do not sell, holding stock worth 2.97 M PLN at purchase price. Replaying
+the shop's 1,518 markdowns of 2024, the model predicted 88% of the cash they brought, and its decisions give +0.06%
+against changing nothing; the shop's markdowns by eye gave −2.3%.
 <!-- /generated:result -->
 
 ![The decision list of the app: every slow product with its decision, cash in 90 days and a one-sentence reason](docs/img/app-decisions.png)
@@ -25,6 +28,10 @@ has.
 **Stack:** Python · pandas · NumPy · SciPy · DuckDB · Plotly · Dash · pytest
 
 <!-- generated:summary -->
+- **What worked:** the elasticity of 13 of 13 categories lies inside its 95% interval, and the model avoids the loss of
+  the shop's markdowns by eye.
+- **What missed:** the forecast reached 87.7% of the cash the markdowns brought (the bar is 90%), and the gain of the
+  decisions is small (+0.06%): a slow product sells a few units a year.
 <!-- /generated:summary -->
 
 ## 1. The situation: a shop with stock that does not sell
@@ -67,6 +74,8 @@ on the shelf: a sold-out day says nothing about how many units customers wanted.
 **Result.**
 
 <!-- generated:detect -->
+On 31 December 2024, 484 products move slowly, 120 of them with no sale in 90 days: 4,848 units worth 2.97 M PLN at
+purchase price.
 <!-- /generated:detect -->
 
 **What it means for the shop.** This is the list the manager works through; the next chapters price each product on
@@ -83,12 +92,17 @@ least what sold, and the fit fills in the rest (the EM algorithm). Small categor
 all categories in proportion to their noise (empirical Bayes), and a bootstrap over products gives each estimate a 95%
 interval.
 
-**How we check it.** Against `true_elasticity`. An error of 0.2 is the gap between 30% off selling 1.6 and 1.7 times
-as much.
+**How we check it.** Against `true_elasticity`, in two ways: does the 95% interval of each category hold the truth,
+and how far off are the estimates on average. An error of 0.2 is the gap between 30% off selling 1.6 and 1.7 times as
+much.
 
 **Result.**
 
 <!-- generated:elasticity -->
+The mean elasticity error is 0.07 and the largest 0.19 (Baby & Kids, 254 markdowns). Electronics has the most markdowns
+(1,616): 1.65 against the truth of 1.60.
+
+![Clothing answers a price cut the most: 1.76](docs/img/elasticity.png)
 <!-- /generated:elasticity -->
 
 **What it means for the shop.** The shop's own markdowns are enough to know how deep a markdown has to go in each
@@ -108,6 +122,11 @@ gain on a product that sells a few units a year is mostly noise.
 **Result.**
 
 <!-- generated:decision -->
+Decisions for 31 December 2024: 37 markdowns, 427 wait and 20 to the outlet, 1.38 M PLN in 90 days, 21.6 k PLN more than
+if all wait. For example Dress Mango Premium Linen (44 units) brings 11,861 PLN at 50% off and 9,621 PLN at the regular
+price.
+
+![50% off brings the most: 11,861 PLN in 90 days](docs/img/cash-curve.png)
 <!-- /generated:decision -->
 
 **What it means for the shop.** Most slow products should simply wait; the list points at the few where a markdown
@@ -130,15 +149,35 @@ stock and customers.
 **Result.**
 
 <!-- generated:backtest -->
+Predicted 2.62 M PLN against 2.99 M PLN actual (87.7%; calibration from 2023: 1.02). On the truth: changing nothing
+5.33 M PLN, the shop's markdowns 5.20 M PLN (−2.3%), the model's decisions 5.33 M PLN (+0.06%).
+
+![The shop's markdowns by eye cost 2.3% of the cash; the model keeps it](docs/img/backtest.png)
+
+![The model predicts 88% of the cash the markdowns brought](docs/img/prediction.png)
 <!-- /generated:backtest -->
 
 **What it means for the shop.** Markdowns by eye lose money on slow products; deciding with the price response and
-the outlet in mind keeps it, and the forecast is close enough to plan the cash.
+the outlet in mind keeps it. The forecast of the cash runs low, so the shop should plan it with a margin.
 
 ## 7. Analysis against the truth
 
 <!-- generated:verdicts -->
+| Criterion (project description) | Seed 7 (tuning) | Seed 42 (control) |
+|---|---|---|
+| Truth inside the 95% interval in 90%+ of categories with 30+ markdowns | 15 / 15 (pass) | 13 / 13 (pass) |
+| Mean elasticity error at most 0.15 | 0.089 (pass) | 0.065 (pass) |
+| Predicted / actual cash of the 2024 markdowns within ±10% | 91.3% (pass) | 87.7% (fail) |
+| Decisions beat changing nothing | +0.24% (pass) | +0.06% (pass) |
+| Largest elasticity error (the old ±0.2 criterion, for reference) | 0.254 | 0.189 |
+| The shop's markdowns by eye against changing nothing (for reference) | −4.7% | −2.3% |
 <!-- /generated:verdicts -->
+
+**Why the elasticity criterion changed.** The project description asked for every category with 30 or more markdowns
+to be within ±0.2 of the truth. With about 50 markdowns that is down to luck: on the tuning shop, Office missed by
+0.54 even when the model was handed the true, uncut demand from the answer key. Since 28 November 2026 the check asks
+whether the model knows its uncertainty instead: the truth inside the 95% interval in at least 90% of those categories
+and a mean error of at most 0.15. The table keeps the largest error for reference.
 
 **Where it went wrong and what it teaches.**
 
@@ -147,6 +186,9 @@ the outlet in mind keeps it, and the forecast is close enough to plan the cash.
   the gap. Lesson: in stock data, units sold understate what customers wanted.
 - Without the calibration the forecast of a marked-down product was well below what it sold. The shop marks products
   down after a slow spell, so their recent sales are the bottom of their normal range.
+- On the control shop the forecast still came out below the bar, mostly for clearances of products being withdrawn.
+  A calibration from one year did not carry over to the next; the tuning shop had passed only just. The method was not
+  tuned again after the control run.
 - Categories with few markdowns miss by the most, on the tuning shop even when the model was handed the lost demand
   from the answer key. Their 95% interval is wide, so the app shows how unsure the number is.
 - Handed the true demand of each markdown, the decisions would gain several times more. What holds them back is how
@@ -256,8 +298,8 @@ The columns of every table: [Data-Generator, docs/columns.md](https://github.com
 ## Why these tools
 
 One run reads four years of one shop with 2,000 products on one machine: a row per product and day built from the
-stock movements, a model fitted 25 times (once a month for two years, then on all history) and one decision list. A fresh clone rebuilds
-everything without a server, an account or a key.
+stock movements, a model fitted 25 times (once a month for two years, then on all history) and one decision list.
+A fresh clone rebuilds everything without a server, an account or a key.
 
 | Tool | What it does here and why it fits | Alternative considered |
 |---|---|---|

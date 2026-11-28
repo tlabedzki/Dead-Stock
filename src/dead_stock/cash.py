@@ -237,7 +237,7 @@ def decide(frame: pd.DataFrame, elasticity, shop: Shop) -> pd.DataFrame:
 
 
 def pln(value: float) -> str:
-    return f"{value:,.0f} PLN".replace(",", " ")
+    return f"{value:,.0f} PLN"
 
 
 def reason(row) -> str:

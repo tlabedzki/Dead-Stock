@@ -7,8 +7,9 @@ import pandas as pd
 
 from dead_stock import backtest, cash
 
+MIN_MARKDOWNS = 30  # categories the elasticity check covers (pipeline.MIN_MARKDOWNS)
 DECISION_LABELS = {"markdown": "Markdown", "wait": "Wait", "outlet": "Outlet now"}
-STATUS_LABELS = {"dead": "no sale in 90 days", "slow": "stock for over 180 days"}
+STATUS_LABELS = {"dead": "no sale in 90 days", "slow": "180+ days of stock"}
 
 
 def compact(value: float, digits: int = 2) -> str:
@@ -24,7 +25,7 @@ def compact(value: float, digits: int = 2) -> str:
 
 
 def percent(value: float, digits: int = 1, sign: bool = False) -> str:
-    return f"{value:+.{digits}%}" if sign else f"{value:.{digits}%}"
+    return (f"{value:+.{digits}%}" if sign else f"{value:.{digits}%}").replace("-", "−")
 
 
 def kpis(result) -> dict:
@@ -53,7 +54,7 @@ def kpis(result) -> dict:
         if key in s:
             k[key] = s[key]
     if "true" in result.elasticity:
-        table = result.elasticity
+        table = result.elasticity[result.elasticity["markdowns"] >= MIN_MARKDOWNS]
         k["elasticity_in_interval"] = int(((table["true"] >= table["low"]) & (table["true"] <= table["high"])).sum())
         k["elasticity_categories"] = len(table)
         k["elasticity_max_error"] = float((table["value"] - table["true"]).abs().max())
@@ -100,7 +101,9 @@ def elasticity_title(table: pd.DataFrame) -> tuple[str, str]:
     top = table["value"].idxmax()
     sub = "Estimated elasticity with its 95% interval"
     if "true" in table:
-        inside = int(((table["true"] >= table["low"]) & (table["true"] <= table["high"])).sum())
-        sub += f"; the copper mark is Data-Generator's truth, inside the interval in {inside} of {len(table)}"
+        checked = table[table["markdowns"] >= MIN_MARKDOWNS]
+        inside = int(((checked["true"] >= checked["low"]) & (checked["true"] <= checked["high"])).sum())
+        sub += (f"; the copper mark is Data-Generator's truth, inside the interval in {inside} of the {len(checked)} "
+                f"categories with {MIN_MARKDOWNS}+ markdowns")
     return (f"{top} answers a price cut the most: {table.loc[top, 'value']:.2f}",
             sub + ". 1.2 means 10% off sells about 13% more.")

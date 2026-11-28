@@ -17,6 +17,9 @@ możliwość dla każdego wolnego produktu przelicza na gotówkę, a miniony rok
 którego w prawdziwym sklepie nikt nie ma.
 
 <!-- generated:result -->
+**Wynik.** Na koniec 2024 roku nie schodzą 484 produkty; leży w nich towar za 2,97 mln zł w cenie zakupu. W odtworzeniu
+przecen sklepu z 2024 roku (1 518) model przewidział 88% gotówki, którą przyniosły, a jego decyzje dają +0,06% wobec
+niezmieniania niczego. Przeceny sklepu „na oko” dały −2,3%.
 <!-- /generated:result -->
 
 ![Lista decyzji w aplikacji: każdy wolny produkt z decyzją, gotówką w 90 dni i powodem w jednym zdaniu](docs/img/app-decisions.png)
@@ -24,11 +27,15 @@ którego w prawdziwym sklepie nikt nie ma.
 **Stack:** Python · pandas · NumPy · SciPy · DuckDB · Plotly · Dash · pytest
 
 <!-- generated:summary -->
+- **Trafione:** elastyczność kategorii mieści się w 95% przedziale w 13 z 13 kategorii, a model nie powtarza strat
+  sklepu z przecen „na oko”.
+- **Chybione:** prognoza gotówki z przecen sięgnęła 87,7% faktycznej (próg to 90%), a zysk z decyzji jest mały (+0,06%),
+  bo wolny produkt sprzedaje kilka sztuk w roku.
 <!-- /generated:summary -->
 
 ## 1. Sklep z towarem, który nie schodzi
 
-Lumo to fikcyjny polski sklep internetowy z 2000 produktów i czterema latami zamówień. Kupiec zamawia „na oko”, więc
+Lumo to fikcyjny polski sklep internetowy z 2 000 produktów i czterema latami zamówień. Kupiec zamawia „na oko”, więc
 część produktów się piętrzy, a część znika z oferty z resztką na półce. Raz w tygodniu kierownik przecenia produkty,
 których zapas wystarczyłby na ponad pół roku. Sześć tygodni przed wycofaniem produktu jego towar idzie na wyprzedaż,
 a to, co zostanie, odkupuje outlet za 30% ceny zakupu. Pytania właściciela:
@@ -68,6 +75,8 @@ chcieli klienci.
 **Wynik.**
 
 <!-- generated:detect -->
+Na 31.12.2024 wolno schodzą 484 produkty, z tego 120 produktów bez sprzedaży od 90 dni. To 4 848 sztuk za 2,97 mln zł w
+cenie zakupu.
 <!-- /generated:detect -->
 
 **Co to znaczy dla sklepu.** To lista, nad którą pracuje kierownik. Kolejne rozdziały wyceniają każdy produkt z tej
@@ -85,12 +94,17 @@ pustą półką model traktuje jako ucięte: popyt był co najmniej taki, jak sp
 (empirical Bayes). Bootstrap po produktach, czyli wielokrotne losowanie produktów ze zwracaniem, daje każdej ocenie
 przedział 95%.
 
-**Jak to sprawdzamy.** Porównujemy z `true_elasticity`. Błąd 0,2 to różnica między tym, czy rabat 30% sprzedaje 1,6
-czy 1,7 raza więcej.
+**Jak to sprawdzamy.** Porównujemy z `true_elasticity` na dwa sposoby: czy przedział 95% każdej kategorii obejmuje
+prawdę oraz o ile średnio mylą się oceny. Błąd 0,2 to różnica między tym, czy rabat 30% sprzedaje 1,6 czy 1,7 raza
+więcej.
 
 **Wynik.**
 
 <!-- generated:elasticity -->
+Średni błąd elastyczności to 0,07, największy 0,19 (Baby & Kids, 254 przeceny). Najwięcej przecen ma Electronics
+(1 616): 1,65 wobec prawdy 1,60.
+
+![Clothing najmocniej reaguje na obniżkę ceny: elastyczność 1,76](docs/img/elasticity.png)
 <!-- /generated:elasticity -->
 
 **Co to znaczy dla sklepu.** Własne przeceny sklepu wystarczą, żeby wiedzieć, jak głęboka musi być przecena w każdej
@@ -110,6 +124,11 @@ więcej niż czekanie. Mniejszy zysk na produkcie, który sprzedaje kilka sztuk 
 **Wynik.**
 
 <!-- generated:decision -->
+Decyzje na 31.12.2024: 37 przecen, 427 „czekaj” i 20 „do outletu”. Razem dają 1,38 mln zł w 90 dni, o 21,6 tys. zł
+więcej, niż gdyby wszystko czekało. Przykład: Dress Mango Premium Linen (44 szt.) przy rabacie 50% przynosi 11 861 zł, a
+w cenie regularnej 9 621 zł.
+
+![Rabat 50% daje najwięcej: 11 861 zł w 90 dni](docs/img/cash-curve.png)
 <!-- /generated:decision -->
 
 **Co to znaczy dla sklepu.** Większość wolnych produktów powinna po prostu poczekać. Lista wskazuje te nieliczne,
@@ -133,15 +152,37 @@ i niezmienianie niczego) wyceniamy na tych samych dniach, tym samym towarze i ty
 **Wynik.**
 
 <!-- generated:backtest -->
+Prognoza: 2,62 mln zł wobec faktycznych 2,99 mln zł (87,7%; kalibracja z 2023 roku 1,02). Na prawdzie: nic nie zmieniać
+5,33 mln zł, przeceny sklepu 5,20 mln zł (−2,3%), decyzje modelu 5,33 mln zł (+0,06%).
+
+![Przeceny sklepu „na oko” kosztują 2,3% gotówki, a decyzje modelu ją zachowują](docs/img/backtest.png)
+
+![Model przewiduje 88% gotówki, którą przyniosły przeceny](docs/img/prediction.png)
 <!-- /generated:backtest -->
 
 **Co to znaczy dla sklepu.** Przeceny „na oko” tracą pieniądze na wolnych produktach. Decyzja, która bierze pod
-uwagę reakcję na cenę i outlet, je zachowuje, a prognoza jest na tyle bliska, że da się z nią planować gotówkę.
+uwagę reakcję na cenę i outlet, je zachowuje. Prognoza gotówki wychodzi za nisko, więc sklep powinien planować ją
+z zapasem.
 
 ## 7. Analiza kontra prawda
 
 <!-- generated:verdicts -->
+| Kryterium (opis projektu) | Seed 7 (strojenie) | Seed 42 (kontrola) |
+|---|---|---|
+| Prawda w 95% przedziale w ≥ 90% kategorii z ≥ 30 przecenami | 15 / 15 (spełnione) | 13 / 13 (spełnione) |
+| Średni błąd elastyczności ≤ 0,15 | 0,089 (spełnione) | 0,065 (spełnione) |
+| Przewidziana / faktyczna gotówka przecen 2024 w ±10% | 91,3% (spełnione) | 87,7% (niespełnione) |
+| Decyzje lepsze niż „nic nie zmieniać” | +0,24% (spełnione) | +0,06% (spełnione) |
+| Największy błąd elastyczności (dawne kryterium ±0,2, dla porównania) | 0,254 | 0,189 |
+| Przeceny sklepu „na oko” wobec „nic nie zmieniać” (dla porównania) | −4,7% | −2,3% |
 <!-- /generated:verdicts -->
+
+**Dlaczego zmieniło się kryterium elastyczności.** Opis projektu wymagał, żeby każda kategoria z co najmniej 30
+przecenami mieściła się w ±0,2 od prawdy. Przy ok. 50 przecenach to kwestia szczęścia: na sklepie do strojenia
+kategoria Office pomyliła się o 0,54 nawet wtedy, gdy model dostał prawdziwy, nieucięty popyt z klucza odpowiedzi.
+Od 28 listopada 2026 roku kontrola sprawdza więc, czy model zna swoją niepewność: prawda ma leżeć w przedziale 95%
+w co najmniej 90% tych kategorii, a średni błąd ma wynosić najwyżej 0,15. Tabela pokazuje dla porównania także
+największy błąd.
 
 **Gdzie metody się pomyliły i czego to uczy.**
 
@@ -150,6 +191,9 @@ uwagę reakcję na cenę i outlet, je zachowuje, a prognoza jest na tyle bliska,
   zamknęło większość różnicy. Lekcja: w danych magazynowych sprzedane sztuki zaniżają to, czego chcieli klienci.
 - Bez kalibracji prognoza dla przecenianego produktu była dużo niższa od tego, co sprzedał. Sklep przecenia produkty
   po słabym okresie, więc ich niedawna sprzedaż to dolna granica zwykłego poziomu.
+- Na sklepie kontrolnym prognoza i tak wyszła poniżej progu, głównie przy wyprzedażach produktów wycofywanych.
+  Kalibracja z jednego roku nie przeniosła się na kolejny, a sklep do strojenia przeszedł próg ledwo. Po przebiegu
+  kontrolnym metody już nie strojono.
 - Najbardziej mylą się kategorie z małą liczbą przecen. Na sklepie do strojenia działo się tak nawet wtedy, gdy model
   dostał utracony popyt z klucza odpowiedzi. Ich przedział 95% jest szeroki, więc aplikacja pokazuje, jak niepewna
   jest ta liczba.
@@ -221,7 +265,7 @@ ostatnim rokiem, odtworzenie 2024 roku i elastyczność (Ctrl+C zatrzymuje). Apl
 
 ## Dane
 
-Syntetyczne, z [Data-Generatora](https://github.com/tlabedzki/Data-Generator) 1.9.0 (MIT): 2000 produktów,
+Syntetyczne, z [Data-Generatora](https://github.com/tlabedzki/Data-Generator) 1.9.0 (MIT): 2 000 produktów,
 400 000 linii zamówień, lata 2021–2024, braki towaru i przeceny włączone, seedy 42 i 7. `scripts/get_data.py`
 generuje je od nowa, a z sieci pobiera tylko generator. Produkty noszą prawdziwe nazwy marek wyłącznie jako
 etykiety; Lumo, jego ceny i sprzedaż są fikcyjne. `data/sample/` zawiera produkty dwóch kategorii z seedu 42 do
@@ -261,14 +305,14 @@ Kolumny każdej tabeli: [Data-Generator, docs/columns.md](https://github.com/tla
 
 ## Dlaczego te technologie
 
-Jeden przebieg czyta cztery lata jednego sklepu z 2000 produktów na jednym komputerze: wiersz na produkt i dzień
+Jeden przebieg czyta cztery lata jednego sklepu z 2 000 produktów na jednym komputerze: wiersz na produkt i dzień
 zbudowany z ruchów magazynowych, model dopasowany 25 razy (co miesiąc przez dwa lata, potem na całej historii)
 i jedna lista decyzji. Świeży klon odtwarza wszystko bez serwera, konta i klucza.
 
 | Narzędzie | Co robi w projekcie i dlaczego pasuje | Rozważona alternatywa |
 |---|---|---|
 | DuckDB | Zamienia ruchy magazynowe, ceny i przeceny w jeden wiersz na produkt i dzień za pomocą SQL na tabelach Parquet, bez bazy do stawiania. | Sam pandas: siatka dni i stan przenoszony z dnia na dzień jako łańcuchy groupby, trudniejsze w czytaniu; SQLite: tabele trzeba by najpierw załadować. |
-| NumPy i SciPy | Regresja Poissona z poziomem dla każdego produktu i każdej kategorii w miesiącu: aktualizacje w zamkniętej postaci dopasowują 2000 produktów w ok. sekundę, więc bootstrap i comiesięczne dopasowania są szybkie. | statsmodels: regresja na poziomie pojedynczej przeceny była na sklepie do strojenia dużo bardziej zaszumiona (wolny produkt sprzedaje w przecenie ok. jednej sztuki), a GLM z 2000 kolumnami produktów byłby wolny. |
+| NumPy i SciPy | Regresja Poissona z poziomem dla każdego produktu i każdej kategorii w miesiącu: aktualizacje w zamkniętej postaci dopasowują 2 000 produktów w ok. sekundę, więc bootstrap i comiesięczne dopasowania są szybkie. | statsmodels: regresja na poziomie pojedynczej przeceny była na sklepie do strojenia dużo bardziej zaszumiona (wolny produkt sprzedaje w przecenie ok. jednej sztuki), a GLM z 2 000 kolumnami produktów byłby wolny. |
 | Siatka głębokości | 15 głębokości i outlet dają całą krzywą gotówki, którą rysuje aplikacja. | SciPy `minimize_scalar`: jeden punkt bez krzywej, który może utknąć na skokach zaokrąglonych cen. |
 | Dash z Mantine, Plotly | Aplikacja i wykresy README w wyglądzie pozostałych projektów portfolio, z tego samego kodu wykresów. | – (zasada wyglądu portfolio) |
 | openpyxl | Lista decyzji jako plik Excel, jak w Purchase Planner. | – |

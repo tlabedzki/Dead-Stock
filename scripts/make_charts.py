@@ -59,6 +59,14 @@ def money(value: float, lang: str) -> str:
     return num(value, 0, lang)
 
 
+def plural(n: float, one: str, few: str, many: str) -> str:
+    """Polish noun after a number: 1 produkt, 2-4 produkty (not 12-14), 5+ produktów."""
+    n = int(n)
+    if n == 1:
+        return one
+    return few if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14) else many
+
+
 def compute() -> dict:
     main, tuning = pipeline.cached(data.REPORT_SEED), pipeline.cached(data.TUNING_SEED)
     names = data.load(data.REPORT_SEED)["product_data"].set_index("product_id")["product_name"]
@@ -87,19 +95,25 @@ def blocks(c: dict, lang: str) -> dict[str, str]:
     x = lambda v, d=0: num(v, d, lang)  # noqa: E731
     ex = c["example"]
     table = c["main"].elasticity
+    checked = table[table["markdowns"] >= pipeline.MIN_MARKDOWNS]
+    products = lambda v: f"{x(v)} {plural(v, 'produkt', 'produkty', 'produktów')}"  # noqa: E731
+    verb = lambda v: "nie schodzą" if plural(v, "", "few", "") == "few" else "nie schodzi"  # noqa: E731
+    markdowns_pl = lambda v: f"{x(v)} {plural(v, 'przecena', 'przeceny', 'przecen')}"  # noqa: E731
     out = {}
     if pl:
         out["result"] = (
-            f"**Wynik.** Na koniec 2024 roku {x(k['slow_products'])} produktów nie schodzi; leży w nich towar za "
-            f"{m(k['stock_value'])} zł w cenie zakupu. W odtworzeniu {x(k['backtest_markdowns'])} przecen z 2024 roku "
-            f"model przewidział {p(k['prediction_ratio'], 0)} gotówki, którą przyniosły, a jego decyzje dają "
+            f"**Wynik.** Na koniec 2024 roku {verb(k['slow_products'])} {products(k['slow_products'])}; leży w nich "
+            f"towar za {m(k['stock_value'])} zł w cenie zakupu. W odtworzeniu przecen sklepu z 2024 roku "
+            f"({x(k['backtest_markdowns'])}) model przewidział {p(k['prediction_ratio'], 0)} gotówki, którą "
+            "przyniosły, a jego decyzje dają "
             f"{p(k['gain_vs_nothing'], 2, True)} wobec niezmieniania niczego. Przeceny sklepu „na oko” dały "
             f"{p(k['shop_vs_nothing'], 1, True)}.")
         out["summary"] = (
             f"- **Trafione:** elastyczność kategorii mieści się w 95% przedziale w {k['elasticity_in_interval']} "
             f"z {k['elasticity_categories']} kategorii, a model nie powtarza strat sklepu z przecen „na oko”.\n"
-            f"- **Chybione:** zysk z decyzji jest mały ({p(k['gain_vs_nothing'], 2, True)}), bo popyt jednego wolnego "
-            f"produktu to kilka sztuk w roku; największy błąd elastyczności to {x(n['elasticity_max_error'], 2)}.")
+            f"- **Chybione:** prognoza gotówki z przecen sięgnęła {p(k['prediction_ratio'], 1)} faktycznej (próg to "
+            f"90%), a zysk z decyzji jest mały ({p(k['gain_vs_nothing'], 2, True)}), bo wolny produkt sprzedaje kilka "
+            "sztuk w roku.")
     else:
         out["result"] = (
             f"**Result.** At the end of 2024, {x(k['slow_products'])} products do not sell, holding stock worth "
@@ -110,13 +124,15 @@ def blocks(c: dict, lang: str) -> dict[str, str]:
         out["summary"] = (
             f"- **What worked:** the elasticity of {k['elasticity_in_interval']} of {k['elasticity_categories']} "
             "categories lies inside its 95% interval, and the model avoids the loss of the shop's markdowns by eye.\n"
-            f"- **What missed:** the gain of the decisions is small ({p(k['gain_vs_nothing'], 2, True)}): one slow "
-            f"product sells a few units a year; the largest elasticity error is {x(n['elasticity_max_error'], 2)}.")
+            f"- **What missed:** the forecast reached {p(k['prediction_ratio'], 1)} of the cash the markdowns brought "
+            f"(the bar is 90%), and the gain of the decisions is small ({p(k['gain_vs_nothing'], 2, True)}): a slow "
+            "product sells a few units a year.")
 
     if pl:
         out["detect"] = (
-            f"Na {k['day']:%d.%m.%Y} wolno schodzi {x(k['slow_products'])} produktów, z tego {x(k['dead_products'])} "
-            f"nie sprzedało nic od 90 dni. To {x(k['stock_units'])} sztuk za {m(k['stock_value'])} zł w cenie zakupu.")
+            f"Na {k['day']:%d.%m.%Y} wolno {verb(k['slow_products'])[4:]} {products(k['slow_products'])}, z tego "
+            f"{products(k['dead_products'])} bez sprzedaży od 90 dni. To {x(k['stock_units'])} "
+            f"{plural(k['stock_units'], 'sztuka', 'sztuki', 'sztuk')} za {m(k['stock_value'])} zł w cenie zakupu.")
     else:
         out["detect"] = (
             f"On {k['day']:%d %B %Y}, {x(k['slow_products'])} products move slowly, {x(k['dead_products'])} of them "
@@ -124,11 +140,14 @@ def blocks(c: dict, lang: str) -> dict[str, str]:
 
     big = table.sort_values("markdowns", ascending=False)
     alt, _ = report.elasticity_title(table)
-    worst = (table["value"] - table["true"]).abs().idxmax()
+    worst = (checked["value"] - checked["true"]).abs().idxmax()
+    if pl:
+        top = table["value"].idxmax()
+        alt = f"{top} najmocniej reaguje na obniżkę ceny: elastyczność {x(table.loc[top, 'value'], 2)}"
     if pl:
         out["elasticity"] = (
             f"Średni błąd elastyczności to {x(n['elasticity_mean_abs_error'], 2)}, największy "
-            f"{x(n['elasticity_max_error'], 2)} ({worst}, {x(table.loc[worst, 'markdowns'])} przecen). Najwięcej "
+            f"{x(n['elasticity_max_error'], 2)} ({worst}, {markdowns_pl(table.loc[worst, 'markdowns'])}). Najwięcej "
             f"przecen ma {big.index[0]} ({x(big.iloc[0]['markdowns'])}): {x(big.iloc[0]['value'], 2)} wobec prawdy "
             f"{x(big.iloc[0]['true'], 2)}.\n\n![{alt}](docs/img/elasticity.png)")
     else:
@@ -141,8 +160,11 @@ def blocks(c: dict, lang: str) -> dict[str, str]:
     curve_alt, _ = report.curve_title(ex)
     name = ex["product_name"]
     if pl:
+        curve_alt = (f"Rabat {p(ex['depth'], 0)} daje najwięcej: {x(ex['cash'])} zł w 90 dni"
+                     if ex["decision"] == "markdown" else f"Najwięcej daje czekanie: {x(ex['cash_wait'])} zł w 90 dni")
+    if pl:
         out["decision"] = (
-            f"Decyzje na {k['day']:%d.%m.%Y}: {x(k['markdown'])} przecen, {x(k['wait'])} „czekaj” i "
+            f"Decyzje na {k['day']:%d.%m.%Y}: {markdowns_pl(k['markdown'])}, {x(k['wait'])} „czekaj” i "
             f"{x(k['outlet'])} „do outletu”. Razem dają {m(k['cash'])} zł w 90 dni, o {m(k['cash_gain'])} zł więcej, "
             f"niż gdyby wszystko czekało. Przykład: {name} ({x(ex['stock'])} szt.) przy rabacie {p(ex['depth'], 0)} "
             f"przynosi {x(ex['cash'])} zł, a w cenie regularnej {x(ex['cash_wait'])} zł.\n\n"
@@ -156,6 +178,10 @@ def blocks(c: dict, lang: str) -> dict[str, str]:
 
     bars_alt, _ = report.backtest_title(k)
     pred_alt, _ = report.prediction_title(c["main"].backtest)
+    if pl:
+        bars_alt = (f"Przeceny sklepu „na oko” kosztują {p(-k['shop_vs_nothing'], 1)} gotówki, a decyzje modelu ją "
+                    "zachowują")
+        pred_alt = f"Model przewiduje {p(k['prediction_ratio'], 0)} gotówki, którą przyniosły przeceny"
     if pl:
         out["backtest"] = (
             f"Prognoza: {m(k['predicted_sales'])} zł wobec faktycznych {m(k['actual_sales'])} zł "
@@ -180,17 +206,20 @@ def blocks(c: dict, lang: str) -> dict[str, str]:
             "| Criterion (project description) | Seed 7 (tuning) | Seed 42 (control) |")
     lines = [head, "|---|---|---|"]
     crit = [
-        ("Elastyczność każdej kategorii z ≥ 30 przecenami w ±0,2 od prawdy" if pl else
-         "Elasticity of every category with 30+ markdowns within ±0.2 of the truth",
-         lambda q: (f"{x(q['elasticity_max_error'], 3)}", q["elasticity_max_error"] <= 0.2)),
-        ("Prawda w 95% przedziale" if pl else "Truth inside the 95% interval",
+        ("Prawda w 95% przedziale w ≥ 90% kategorii z ≥ 30 przecenami" if pl else
+         "Truth inside the 95% interval in 90%+ of categories with 30+ markdowns",
          lambda q: (f"{q['elasticity_in_interval']} / {q['elasticity_categories']}",
                     q["elasticity_in_interval"] >= 0.9 * q["elasticity_categories"])),
+        ("Średni błąd elastyczności ≤ 0,15" if pl else "Mean elasticity error at most 0.15",
+         lambda q: (x(q["elasticity_mean_abs_error"], 3), q["elasticity_mean_abs_error"] <= 0.15)),
         ("Przewidziana / faktyczna gotówka przecen 2024 w ±10%" if pl else
          "Predicted / actual cash of the 2024 markdowns within ±10%",
          lambda q: (p(q["prediction_ratio"], 1), abs(q["prediction_ratio"] - 1) <= 0.1)),
         ("Decyzje lepsze niż „nic nie zmieniać”" if pl else "Decisions beat changing nothing",
          lambda q: (p(q["gain_vs_nothing"], 2, True), q["gain_vs_nothing"] > 0)),
+        ("Największy błąd elastyczności (dawne kryterium ±0,2, dla porównania)" if pl else
+         "Largest elasticity error (the old ±0.2 criterion, for reference)",
+         lambda q: (x(q["elasticity_max_error"], 3), None)),
         ("Przeceny sklepu „na oko” wobec „nic nie zmieniać” (dla porównania)" if pl else
          "The shop's markdowns by eye against changing nothing (for reference)",
          lambda q: (p(q["shop_vs_nothing"], 1, True), None)),
@@ -212,7 +241,7 @@ def wrap(text: str, width: int = 120) -> str:
     """Wrap prose lines and list items at `width` characters; tables and images stay as they are."""
     out = []
     for line in text.splitlines():
-        line = re.sub(r"(?<=\d) (?=\d|mln|tys\.|zł|PLN|szt\.)", " ", line)
+        line = re.sub(r"(?<=\d) (?=\d|mln|tys\.|zł|PLN|szt\.|M\b|k\b)", "\N{NO-BREAK SPACE}", line)
         if line.lstrip().startswith(("|", "![", "<")) or len(line) <= width:
             out.append(line)
         elif line.startswith("- "):

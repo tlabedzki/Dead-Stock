@@ -36,8 +36,8 @@ FILTERS = [{"value": "all", "label": "All"}, {"value": "markdown", "label": "Mar
            {"value": "wait", "label": "Wait"}, {"value": "outlet", "label": "Outlet now"}]
 COLUMNS = [  # column, header, css class
     ("product_name", "Product and why", "ds-product"), ("status", "Signal", ""), ("stock", "Units", "ds-num"),
-    ("decision", "Decision", ""), ("cash", "Cash in 90 days, PLN", "ds-num"),
-    ("gain", "More than waiting, PLN", "ds-num"),
+    ("decision", "Decision", ""), ("cash", "Cash in 90 days", "ds-num"),
+    ("gain", "Gain, PLN", "ds-num"),
 ]
 
 

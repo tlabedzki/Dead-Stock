@@ -20,16 +20,22 @@ from dead_stock import cash, data, export, pipeline  # noqa: E402
 
 OUTPUT = ROOT / "output"
 PREDICTION_TOLERANCE = 0.10
-ELASTICITY_TOLERANCE = 0.20
+# Decision of the user (2026-11-28, «1a»): the model must know its uncertainty. A fixed ±0.2 per category is a coin
+# toss with about 50 markdowns (on seed 7 Office missed by 0.54 even with the true, uncut demand).
+INTERVAL_SHARE = 0.90  # categories whose 95% interval holds the truth
+MEAN_ERROR = 0.15  # mean absolute error of the elasticity
 
 
 def checks(numbers: dict, again: dict) -> list[tuple[str, str, bool]]:
     """The criteria of the project description: (what, value, passed)."""
     ratio = numbers["prediction_ratio"]
     return [
-        (f"elasticity of every category with {pipeline.MIN_MARKDOWNS}+ markdowns within ±{ELASTICITY_TOLERANCE} of "
-         "the truth (largest error)", f"{numbers['elasticity_max_error']:.3f}",
-         numbers["elasticity_max_error"] <= ELASTICITY_TOLERANCE),
+        (f"categories with {pipeline.MIN_MARKDOWNS}+ markdowns whose 95% interval holds the true elasticity "
+         f"(at least {INTERVAL_SHARE:.0%})",
+         f"{numbers['elasticity_in_interval']} of {numbers['elasticity_categories']}",
+         numbers["elasticity_in_interval"] >= INTERVAL_SHARE * numbers["elasticity_categories"]),
+        (f"mean error of the elasticity (at most {MEAN_ERROR})", f"{numbers['elasticity_mean_abs_error']:.3f}",
+         numbers["elasticity_mean_abs_error"] <= MEAN_ERROR),
         ("predicted / actual cash of the shop's markdowns of the last year",
          f"{ratio:.3f}", abs(ratio - 1) <= PREDICTION_TOLERANCE),
         ("cash of the model's decisions against doing nothing (on the truth)",
