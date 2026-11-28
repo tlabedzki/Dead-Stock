@@ -14,6 +14,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -58,10 +59,21 @@ def run(command: list[str], cwd: Path | None = None) -> str:
     return result.stdout
 
 
+def remove(folder: Path) -> None:
+    """Delete a folder, also the read-only files git keeps in .git on Windows."""
+
+    def unlock(function, path, _):
+        os.chmod(path, stat.S_IWRITE)
+        function(path)
+
+    if folder.exists():
+        shutil.rmtree(folder, onerror=unlock)
+
+
 def clone(source: str, tag: str, refresh: bool) -> Path:
     target = CACHE_DIR / f"data-generator-{re.sub(r'[^A-Za-z0-9._-]', '-', tag)}"
     if refresh or not (target / "main.py").exists():
-        shutil.rmtree(target, ignore_errors=True)
+        remove(target)
         CACHE_DIR.mkdir(exist_ok=True)
         print(f"Cloning Data-Generator {tag} from {source}")
         run(["git", "-c", "advice.detachedHead=false", "clone", "--quiet", "--depth", "1", "--branch", tag,
