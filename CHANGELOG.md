@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## [Unreleased]
+## [1.0.0] - 2026-11-28
 
 ### Added
 - Data from Data-Generator v1.9.0 (stockouts and markdowns on, seeds 42 and 7): `scripts/get_data.py`, and a cut of

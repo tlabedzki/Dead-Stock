@@ -1,6 +1,6 @@
 [project]
 name = "dead-stock"
-version = "0.1.0"
+version = "1.0.0"
 description = "Finds slow-moving stock, proposes a markdown, a wait or the outlet for each product and simulates the cash recovered"
 requires-python = ">=3.11"
 license = "MIT"
