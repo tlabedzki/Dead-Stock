@@ -1,0 +1,308 @@
+# Dead Stock
+
+[![Tests](https://github.com/tlabedzki/Dead-Stock/actions/workflows/tests.yml/badge.svg)](https://github.com/tlabedzki/Dead-Stock/actions/workflows/tests.yml)
+![Python 3.11](https://img.shields.io/badge/python-3.11-3776AB)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
+[![Release](https://img.shields.io/github/v/release/tlabedzki/Dead-Stock)](https://github.com/tlabedzki/Dead-Stock/releases)
+[![English](docs/img/flag-gb.svg "English")](README.md)
+
+Narzędzie, które dla każdego wolno schodzącego produktu fikcyjnego sklepu internetowego decyduje: przecenić,
+poczekać czy sprzedać do outletu.
+
+**Problem.** Towar, który nie schodzi, zamraża gotówkę i miejsce w magazynie. Kierownik sklepu przecenia go „na oko”.
+Za mała przecena niczego nie rusza, za duża zjada marżę, a potem nikt nie sprawdza, czy się opłaciła.
+
+**Podejście.** Model uczy się z przecen samego sklepu, jak mocno każda kategoria reaguje na obniżkę ceny. Każdą
+możliwość dla każdego wolnego produktu przelicza na gotówkę, a miniony rok odtwarza i ocenia kluczem odpowiedzi,
+którego w prawdziwym sklepie nikt nie ma.
+
+<!-- generated:result -->
+<!-- /generated:result -->
+
+![Lista decyzji w aplikacji: każdy wolny produkt z decyzją, gotówką w 90 dni i powodem w jednym zdaniu](docs/img/app-decisions.png)
+
+**Stack:** Python · pandas · NumPy · SciPy · DuckDB · Plotly · Dash · pytest
+
+<!-- generated:summary -->
+<!-- /generated:summary -->
+
+## 1. Sklep z towarem, który nie schodzi
+
+Lumo to fikcyjny polski sklep internetowy z 2000 produktów i czterema latami zamówień. Kupiec zamawia „na oko”, więc
+część produktów się piętrzy, a część znika z oferty z resztką na półce. Raz w tygodniu kierownik przecenia produkty,
+których zapas wystarczyłby na ponad pół roku. Sześć tygodni przed wycofaniem produktu jego towar idzie na wyprzedaż,
+a to, co zostanie, odkupuje outlet za 30% ceny zakupu. Pytania właściciela:
+
+| Pytanie | Jak odpowiada analiza | Gdzie leży prawdziwa odpowiedź |
+|---|---|---|
+| Które produkty nie schodzą i ile gotówki w nich leży? | Dni zapasu i dni od ostatniej sprzedaży w `stock_movement_data` (rozdział 3) | – (definicje przyjęte w projekcie) |
+| O ile więcej sprzeda się produkt z rabatem 30%? | Elastyczność cenowa kategorii z własnych zmian cen i przecen sklepu (rozdział 4) | `true_elasticity` w `markdown_data` |
+| Przecenić, poczekać czy oddać do outletu? | Gotówka w 90 dni dla każdej możliwości (rozdział 5) | `true_uplift` i utracony popyt w `lost_demand_data` |
+| Czy przeceny sklepu się opłaciły i czy model zrobiłby to lepiej? | Test wsteczny na przecenach z 2024 roku (rozdział 6) | `true_uplift` |
+
+## 2. Skąd wiadomo, co jest prawdą
+
+Dane pochodzą z [Data-Generatora](https://github.com/tlabedzki/Data-Generator) w wersji 1.9.0. Generator symuluje
+sklep dzień po dniu i zapisuje, co naprawdę napędza popyt. Kluczem odpowiedzi są dwie kolumny `markdown_data`
+i jedna tabela:
+
+- `true_elasticity`: jak mocno kategoria produktu reaguje na zmianę ceny. Elastyczność cenowa (price elasticity)
+  1,2 oznacza, że przy cenie niższej o 10% sprzedaje się o ok. 13% więcej sztuk.
+- `true_uplift`: ile razy więcej produkt sprzedał w czasie przeceny, niż sprzedałby w cenie regularnej.
+- `lost_demand_data`: linie zamówień, których klienci nie mogli złożyć, bo półka była pusta. Sklep ich nie widzi.
+
+Model nie czyta żadnej z nich: `data.load` je usuwa, a czytają je tylko kontrola (`python main.py --check`) i wycena
+w teście wstecznym. Każdy próg modelu ustawiono na drugim sklepie (seed 7, czyli te same ustawienia z innymi liczbami
+losowymi). Sklep, o którym mówi README (seed 42), uruchomiono raz, po zamrożeniu metody, jako kontrolę.
+
+## 3. Który towar nie schodzi?
+
+**Pytanie.** Które produkty zamrażają gotówkę i ile?
+
+**Co robi analiza.** Dla każdego produktu, który ma towar na koniec 2024 roku, model liczy dni od ostatniej
+sprzedaży i dni zapasu (days of cover), czyli stan magazynu podzielony przez oczekiwaną sprzedaż dzienną w cenie
+regularnej. Produkt jest martwy (dead) po 90 dniach bez sprzedaży, a wolny (slow), gdy jego zapas wystarczyłby na
+ponad 180 dni. Oczekiwana sprzedaż bierze się tylko z dni z towarem na półce: dzień bez towaru nie mówi, ile sztuk
+chcieli klienci.
+
+**Wynik.**
+
+<!-- generated:detect -->
+<!-- /generated:detect -->
+
+**Co to znaczy dla sklepu.** To lista, nad którą pracuje kierownik. Kolejne rozdziały wyceniają każdy produkt z tej
+listy.
+
+## 4. Jak mocno popyt reaguje na obniżkę ceny?
+
+**Pytanie.** Jeśli produkt kosztuje o 30% mniej, o ile więcej sztuk się sprzeda?
+
+**Co robi analiza.** Regresja Poissona (model dla liczby sprzedanych sztuk) na dziennej sprzedaży każdego produktu,
+z osobnym poziomem dla każdego produktu oraz dla każdej kategorii w każdym miesiącu. Dzięki temu efekt ceny, czyli
+elastyczność, bierze się tylko ze zmian ceny danego produktu: jego przecen i zmian ceny regularnej. Dni zakończone
+pustą półką model traktuje jako ucięte: popyt był co najmniej taki, jak sprzedaż, a resztę uzupełnia dopasowanie
+(algorytm EM). Małe kategorie są przyciągane do średniej wszystkich kategorii tym mocniej, im większy jest ich szum
+(empirical Bayes). Bootstrap po produktach, czyli wielokrotne losowanie produktów ze zwracaniem, daje każdej ocenie
+przedział 95%.
+
+**Jak to sprawdzamy.** Porównujemy z `true_elasticity`. Błąd 0,2 to różnica między tym, czy rabat 30% sprzedaje 1,6
+czy 1,7 raza więcej.
+
+**Wynik.**
+
+<!-- generated:elasticity -->
+<!-- /generated:elasticity -->
+
+**Co to znaczy dla sklepu.** Własne przeceny sklepu wystarczą, żeby wiedzieć, jak głęboka musi być przecena w każdej
+kategorii. Małe kategorie potrzebują dłuższej historii, zanim ich liczbie można zaufać.
+
+## 5. Przecenić, poczekać czy oddać do outletu?
+
+**Pytanie.** Co dziś zrobić z każdym wolnym produktem?
+
+**Co robi analiza.** Dla każdego produktu model wycenia 15 możliwości: od ceny regularnej do rabatu 70% co 5% oraz
+sprzedaż całego towaru do outletu od razu. Gotówka z danej możliwości w 90 dni to: sztuki, które towar może sprzedać
+w tej cenie (najwyżej tyle, ile jest w magazynie), razy cena bez VAT i to, co sklepowi zostaje po rabatach na
+liniach, anulowaniach i zwrotach. Do tego dochodzi kwota od outletu za sztuki, które zostaną na koniec, a odejmuje się
+koszt trzymania towaru (25% jego wartości rocznie, wskaźnik sklepu). Przecena albo outlet muszą dać co najmniej 10%
+więcej niż czekanie. Mniejszy zysk na produkcie, który sprzedaje kilka sztuk rocznie, to głównie szum.
+
+**Wynik.**
+
+<!-- generated:decision -->
+<!-- /generated:decision -->
+
+**Co to znaczy dla sklepu.** Większość wolnych produktów powinna po prostu poczekać. Lista wskazuje te nieliczne,
+przy których przecena albo outlet wyraźnie się opłaca. Przy każdym jedno zdanie mówi dlaczego.
+
+## 6. Czy w 2024 roku by to zadziałało?
+
+**Pytanie.** Czy model trafnie przewiduje gotówkę z przeceny? Czy jego decyzje są lepsze od decyzji sklepu?
+
+**Co robi analiza.** Co miesiąc model dopasowywano wyłącznie na historii sprzed tego miesiąca. Dla każdej przeceny,
+którą sklep zaczął w 2024 roku, model przewidział, na podstawie danych z dnia poprzedniego, gotówkę przy głębokości
+wybranej przez sklep w tych samych dniach. Prognozy dla wolnych produktów koryguje stosunek gotówki faktycznej do
+przewidzianej z przecen roku 2023 (kalibracja). Sklep przecenia produkt po słabym okresie, więc jego niedawna
+sprzedaż zaniża to, co sprzeda później.
+
+**Jak to sprawdzamy.** Gotówkę przewidzianą porównujemy z faktyczną (linie zamówień z tych dni). Decyzje wyceniamy na
+prawdzie. Popyt pokazany przez klientów, czyli sprzedane sztuki plus utracony popyt, podzielony przez `true_uplift`
+daje popyt w cenie regularnej. Dzięki temu każdą możliwość (wybór modelu, głębokość wybraną przez sklep „na oko”
+i niezmienianie niczego) wyceniamy na tych samych dniach, tym samym towarze i tych samych klientach.
+
+**Wynik.**
+
+<!-- generated:backtest -->
+<!-- /generated:backtest -->
+
+**Co to znaczy dla sklepu.** Przeceny „na oko” tracą pieniądze na wolnych produktach. Decyzja, która bierze pod
+uwagę reakcję na cenę i outlet, je zachowuje, a prognoza jest na tyle bliska, że da się z nią planować gotówkę.
+
+## 7. Analiza kontra prawda
+
+<!-- generated:verdicts -->
+<!-- /generated:verdicts -->
+
+**Gdzie metody się pomyliły i czego to uczy.**
+
+- Na sklepie do strojenia pierwsze oceny elastyczności wyszły wyraźnie za niskie. Głębokie przeceny wyprzedają
+  towar, a dzień z pustą półką ukrywa, ile sztuk chcieli klienci. Potraktowanie takich dni jako uciętych (EM)
+  zamknęło większość różnicy. Lekcja: w danych magazynowych „sprzedane” to nie „chciane”.
+- Bez kalibracji prognoza dla przecenianego produktu była dużo niższa od tego, co sprzedał. Sklep przecenia produkty
+  po słabym okresie, więc ich niedawna sprzedaż to dolna granica zwykłego poziomu.
+- Najbardziej mylą się kategorie z małą liczbą przecen. Na sklepie do strojenia działo się tak nawet wtedy, gdy model
+  dostał utracony popyt z klucza odpowiedzi. Ich przedział jest szeroki i to widać, a sama liczba by tego nie
+  pokazała.
+- Gdyby model znał prawdziwy popyt każdej przeceny, jego decyzje zyskałyby kilka razy więcej. Ogranicza go to, jak
+  mało sprzedaje wolny produkt, a nie elastyczność.
+- Przy budowie wyszedł błąd w danych: w małych kategoriach Data-Generator dawał przecenie mniej niż jej prawdziwy
+  wzrost. Poprawiono go w Data-Generatorze 1.9.0 przed wydaniem.
+
+Kontrola, która potrafi powiedzieć „niespełnione”, sprawia, że „spełnione” coś znaczy. Klucz odpowiedzi ocenia każdą
+liczbę powyżej, także tam, gdzie metoda nie wystarcza.
+
+## 8. Wnioski i ograniczenia
+
+**Rekomendacje.**
+
+1. Przeceniać tylko tam, gdzie gotówka z przeceny wyraźnie przewyższa czekanie. Dla większości wolnych produktów
+   lepiej poczekać.
+2. Wliczać outlet: dla produktu, którego nikt nie kupuje, outlet dziś jest lepszy niż outlet za trzy miesiące
+   o koszt trzymania towaru.
+3. Uczyć się reakcji na cenę z własnych przecen i stosować różne głębokości, żeby kolejna ocena była lepsza.
+
+**Ograniczenia.** Dane są syntetyczne: w Data-Generatorze przecena działa tak samo w każdym miesiącu i w czasie jej
+trwania nic innego (reklama, konkurencja, nowszy model) nie zmienia popytu. Wyniki pochodzą z jednego sklepu
+(seed 42) sprawdzonego na drugim (seed 7). Horyzont 90 dni, próg 10% i koszt trzymania to wybory projektu.
+W prawdziwym sklepie nie ma `true_uplift`, więc sprawdzianem byłby zaplanowany test: część wolnych produktów
+przeceniona o losowe głębokości, a część zostawiona bez zmian.
+
+## Szybki start
+
+Potrzebujesz Gita i Pythona 3.11. Sklonuj repozytorium:
+
+```bash
+git clone https://github.com/tlabedzki/Dead-Stock.git
+cd Dead-Stock
+```
+
+<details><summary>Utwórz i włącz środowisko wirtualne z Pythonem 3.11 (Windows, macOS i Linux)</summary>
+
+Podanie wersji wybiera Pythona 3.11 nawet wtedy, gdy domyślny jest inny.
+
+| Krok | Windows (PowerShell) | macOS i Linux |
+|---|---|---|
+| Utwórz | `py -3.11 -m venv .venv` | `python3.11 -m venv .venv` |
+| Włącz | `.venv\Scripts\Activate.ps1` | `source .venv/bin/activate` |
+| Sprawdź | `python --version` pokazuje `Python 3.11.x` | `python --version` pokazuje `Python 3.11.x` |
+
+Jeśli PowerShell mówi, że uruchamianie skryptów jest wyłączone, uruchom raz
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` i włącz środowisko ponownie.
+
+</details>
+
+Potem zainstaluj pakiety, pobierz dane i uruchom:
+
+```bash
+pip install -r requirements.txt
+python scripts/get_data.py
+python main.py
+```
+
+`get_data.py` klonuje Data-Generator 1.9.0 i generuje oba sklepy do `data/raw/` (ok. trzech minut). `main.py`
+wypisuje wynik dla seedu 42 i zapisuje listę decyzji do `output/dead-stock-seed-42.xlsx` (ok. czterech minut).
+`python main.py --check` sprawdza też kryteria z rozdziału 7.
+
+### Aplikacja
+
+`python -m ui.app` otwiera pod adresem http://127.0.0.1:8050 listę decyzji, jeden produkt z krzywą gotówki i jego
+ostatnim rokiem, odtworzenie 2024 roku i elastyczność (Ctrl+C zatrzymuje). Aplikacja czyta przebieg zapisany przez
+`main.py`, więc najpierw uruchom `main.py`.
+
+## Dane
+
+Syntetyczne, z [Data-Generatora](https://github.com/tlabedzki/Data-Generator) 1.9.0 (MIT): 2000 produktów,
+400 000 linii zamówień, lata 2021–2024, braki towaru i przeceny włączone, seedy 42 i 7. `scripts/get_data.py`
+generuje je od nowa, a z sieci pobiera tylko generator. Produkty noszą prawdziwe nazwy marek wyłącznie jako
+etykiety; Lumo, jego ceny i sprzedaż są fikcyjne. `data/sample/` zawiera produkty dwóch kategorii z seedu 42 do
+testów.
+
+```mermaid
+erDiagram
+    product_data ||--o{ order_data : "is sold in"
+    product_data ||--o{ stock_movement_data : "moves in"
+    product_data ||--o{ price_history : "is priced in"
+    product_data ||--o{ markdown_data : "is marked down in"
+    product_data ||--o{ outlet_data : "is sold to the outlet in"
+    product_data ||--o{ lost_demand_data : "is missing in"
+    order_data ||--o| return_data : "comes back in"
+    product_data {
+        int product_id PK
+        string category
+    }
+    markdown_data {
+        int markdown_id PK
+        int product_id FK
+        float markdown_rate
+        float true_uplift "truth"
+    }
+    stock_movement_data {
+        int stock_movement_id PK
+        int product_id FK
+        int stock_after
+    }
+    lost_demand_data {
+        int product_id FK
+        int quantity "truth"
+    }
+```
+
+Kolumny każdej tabeli: [Data-Generator, docs/columns.md](https://github.com/tlabedzki/Data-Generator/blob/main/docs/columns.md).
+
+## Dlaczego te technologie
+
+Jeden przebieg czyta cztery lata jednego sklepu z 2000 produktów na jednym komputerze: wiersz na produkt i dzień
+zbudowany z ruchów magazynowych, model dopasowany 25 razy (co miesiąc przez dwa lata, potem na całej historii)
+i jedna lista decyzji. Świeży klon odtwarza wszystko bez serwera, konta i klucza.
+
+| Narzędzie | Co robi w projekcie i dlaczego pasuje | Rozważona alternatywa |
+|---|---|---|
+| DuckDB | Zamienia ruchy magazynowe, ceny i przeceny w jeden wiersz na produkt i dzień za pomocą SQL na tabelach Parquet, bez bazy do stawiania. | Sam pandas: siatka dni i stan przenoszony z dnia na dzień jako łańcuchy groupby, trudniejsze w czytaniu; SQLite: tabele trzeba by najpierw załadować. |
+| NumPy i SciPy | Regresja Poissona z poziomem dla każdego produktu i każdej kategorii w miesiącu: aktualizacje w zamkniętej postaci dopasowują 2000 produktów w ok. sekundę, więc bootstrap i comiesięczne dopasowania są szybkie. | statsmodels: regresja na poziomie pojedynczej przeceny była na sklepie do strojenia dużo bardziej zaszumiona (wolny produkt sprzedaje w przecenie ok. jednej sztuki), a GLM z 2000 kolumnami produktów byłby wolny. |
+| Siatka głębokości | 15 głębokości i outlet dają całą krzywą gotówki, którą rysuje aplikacja. | SciPy `minimize_scalar`: jeden punkt bez krzywej, który może utknąć na skokach zaokrąglonych cen. |
+| Dash z Mantine, Plotly | Aplikacja i wykresy README w wyglądzie pozostałych projektów portfolio, z tego samego kodu wykresów. | – (zasada wyglądu portfolio) |
+| openpyxl | Lista decyzji jako plik Excel, jak w Purchase Planner. | – |
+| Data-Generator | Dane syntetyczne z kluczem odpowiedzi dla każdej przeceny. | – (zasada danych portfolio) |
+
+## Struktura projektu
+
+<details><summary>Pokaż drzewo</summary>
+
+```
+main.py                 decision list, backtest, --check
+src/dead_stock/         data, daily history, elasticity, cash and decisions, backtest, pipeline, report, figures
+ui/                     Dash app with Mantine
+scripts/                data, sample, README charts, screenshots
+data/sample/            a cut of the data for the tests
+docs/img/               charts and screenshots for the README
+tests/                  pytest tests
+```
+
+</details>
+
+## Testy
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+35 testów (ok. 40 sekund) działa na próbce: dzienna historia kontra ruchy magazynowe, regresja na danych o znanej
+elastyczności, gotówka z danej możliwości, decyzje, test wsteczny, plik Excel, funkcje aplikacji reagujące na
+działania użytkownika (callbacks) i wygląd aplikacji. `python main.py --check` sprawdza kryteria na pełnych danych.
+
+## Licencja
+
+MIT, zob. [LICENSE](LICENSE). [Changelog](CHANGELOG.md).
+
+Ostatnia aktualizacja README: 2026-11-28
