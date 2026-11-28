@@ -71,6 +71,7 @@ def main() -> int:
     names = data.load(args.seed)["product_data"].set_index("product_id")["product_name"]
     path = export.write(result, names, OUTPUT / f"dead-stock-seed-{args.seed}.xlsx")
     (OUTPUT / f"numbers-seed-{args.seed}.json").write_text(json.dumps(result.numbers(), indent=2), encoding="utf-8")
+    pipeline.save(result)
     print(f"Saved {path.relative_to(ROOT)}")
     if not args.check:
         return 0

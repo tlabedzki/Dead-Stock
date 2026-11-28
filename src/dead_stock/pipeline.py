@@ -12,7 +12,10 @@ The whole run for one shop: history, elasticity, calibration, backtest and today
 """
 from __future__ import annotations
 
+import json
+import pickle
 from dataclasses import dataclass
+from pathlib import Path
 
 import pandas as pd
 
@@ -87,3 +90,31 @@ def run(seed: int = data.REPORT_SEED, evaluate: bool = True, tables: dict | None
         table["true"] = true.groupby("category")["true_elasticity"].first()
     return Result(seed=seed, day=day, elasticity=table, calibration=calibration, calibration_backtest=earlier,
                   backtest=last_year, decisions=decisions, shop=shop)
+
+
+def cache_path(seed: int) -> Path:
+    return data.ROOT / "output" / f"result-seed-{seed}.pkl"
+
+
+def source_commit(seed: int) -> str:
+    return json.loads((data.seed_dir(seed) / "source.json").read_text(encoding="utf-8"))["commit"]
+
+
+def save(result: Result) -> Path:
+    """Keep a run for the app and the README scripts, with the Data-Generator commit it was made from."""
+    path = cache_path(result.seed)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(pickle.dumps({"commit": source_commit(result.seed), "result": result}))
+    return path
+
+
+def cached(seed: int = data.REPORT_SEED) -> Result:
+    """The saved run of a seed when it was made from the same data, else a new run (saved)."""
+    path = cache_path(seed)
+    if path.exists():
+        saved = pickle.loads(path.read_bytes())
+        if saved["commit"] == source_commit(seed):
+            return saved["result"]
+    result = run(seed)
+    save(result)
+    return result
