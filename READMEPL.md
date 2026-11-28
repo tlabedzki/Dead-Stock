@@ -147,19 +147,19 @@ uwagę reakcję na cenę i outlet, je zachowuje, a prognoza jest na tyle bliska,
 
 - Na sklepie do strojenia pierwsze oceny elastyczności wyszły wyraźnie za niskie. Głębokie przeceny wyprzedają
   towar, a dzień z pustą półką ukrywa, ile sztuk chcieli klienci. Potraktowanie takich dni jako uciętych (EM)
-  zamknęło większość różnicy. Lekcja: w danych magazynowych „sprzedane” to nie „chciane”.
+  zamknęło większość różnicy. Lekcja: w danych magazynowych sprzedane sztuki zaniżają to, czego chcieli klienci.
 - Bez kalibracji prognoza dla przecenianego produktu była dużo niższa od tego, co sprzedał. Sklep przecenia produkty
   po słabym okresie, więc ich niedawna sprzedaż to dolna granica zwykłego poziomu.
 - Najbardziej mylą się kategorie z małą liczbą przecen. Na sklepie do strojenia działo się tak nawet wtedy, gdy model
-  dostał utracony popyt z klucza odpowiedzi. Ich przedział jest szeroki i to widać, a sama liczba by tego nie
-  pokazała.
-- Gdyby model znał prawdziwy popyt każdej przeceny, jego decyzje zyskałyby kilka razy więcej. Ogranicza go to, jak
-  mało sprzedaje wolny produkt, a nie elastyczność.
+  dostał utracony popyt z klucza odpowiedzi. Ich przedział 95% jest szeroki, więc aplikacja pokazuje, jak niepewna
+  jest ta liczba.
+- Gdyby model znał prawdziwy popyt każdej przeceny, jego decyzje zyskałyby kilka razy więcej. Hamuje je to, jak mało
+  sprzedaje wolny produkt.
 - Przy budowie wyszedł błąd w danych: w małych kategoriach Data-Generator dawał przecenie mniej niż jej prawdziwy
   wzrost. Poprawiono go w Data-Generatorze 1.9.0 przed wydaniem.
 
-Kontrola, która potrafi powiedzieć „niespełnione”, sprawia, że „spełnione” coś znaczy. Klucz odpowiedzi ocenia każdą
-liczbę powyżej, także tam, gdzie metoda nie wystarcza.
+Klucz odpowiedzi ocenia każdą liczbę powyżej, także tam, gdzie metoda nie wystarcza. Ponieważ kontrola może wypaść
+źle, jej pozytywny wynik ma wagę.
 
 ## 8. Wnioski i ograniczenia
 

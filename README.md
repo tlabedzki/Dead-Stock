@@ -144,18 +144,18 @@ the outlet in mind keeps it, and the forecast is close enough to plan the cash.
 
 - On the tuning shop the first estimates of the elasticity came out clearly too low: deep markdowns sell out, and a
   day with an empty shelf hides how many units customers wanted. Treating those days as cut off (EM) closed most of
-  the gap. Lesson: in stock data, "sold" is not "wanted".
+  the gap. Lesson: in stock data, units sold understate what customers wanted.
 - Without the calibration the forecast of a marked-down product was well below what it sold. The shop marks products
   down after a slow spell, so their recent sales are the bottom of their normal range.
 - Categories with few markdowns miss by the most, on the tuning shop even when the model was handed the lost demand
-  from the answer key. Their interval is wide and says so; a single number would not.
-- Handed the true demand of each markdown, the decisions would gain several times more. The limit is how little a
-  slow product sells, not the elasticity.
+  from the answer key. Their 95% interval is wide, so the app shows how unsure the number is.
+- Handed the true demand of each markdown, the decisions would gain several times more. What holds them back is how
+  little a slow product sells.
 - Building it found a flaw in the data: in small categories Data-Generator gave a markdown less than its true uplift.
   It was fixed in Data-Generator v1.9.0 before the release.
 
-A check that can say "fail" is what makes "pass" mean something: the answer key grades every number above, also
-where the method falls short.
+The answer key grades every number above, including the ones where the method falls short. Because the check can
+fail, a pass carries weight.
 
 ## 8. Takeaways and limitations
 
